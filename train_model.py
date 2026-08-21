@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import pandas as pd
 import numpy as np
 from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
@@ -294,4 +295,189 @@ def train_phishing_detector():
     return model, scaler
 
 if __name__ == "__main__":
+=======
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+import joblib
+from feature_extraction import FeatureExtractor
+import os
+import warnings
+warnings.filterwarnings('ignore')
+
+def train_phishing_detector():
+    print("="*60)
+    print("🚀 CyberSentry - Phishing Detection Model Training")
+    print("="*60)
+    
+    # Load dataset
+    print("\n📂 Loading dataset...")
+    try:
+        df = pd.read_csv('dataset/phishing_urls.csv')
+        print(f"✅ Loaded {len(df)} URLs")
+    except FileNotFoundError:
+        print("❌ Dataset not found! Please run create_dataset.py first")
+        return None
+    
+    # Display dataset statistics
+    print(f"\n📊 Dataset Statistics:")
+    print(f"   • Total URLs: {len(df)}")
+    print(f"   • Legitimate: {len(df[df['label']==0])} ({len(df[df['label']==0])/len(df)*100:.1f}%)")
+    print(f"   • Phishing: {len(df[df['label']==1])} ({len(df[df['label']==1])/len(df)*100:.1f}%)")
+    
+    # Extract features
+    print("\n🔄 Extracting features from URLs...")
+    extractor = FeatureExtractor()
+    
+    features_list = []
+    failed_count = 0
+    
+    for idx, url in enumerate(df['url']):
+        if (idx + 1) % 20 == 0:
+            print(f"   Processed: {idx + 1}/{len(df)} URLs", end='\r')
+        
+        try:
+            features = extractor.extract_features(url)
+            features_list.append(list(features.values()))
+        except Exception as e:
+            failed_count += 1
+            # Add default features for failed URLs
+            features_list.append([0] * len(extractor.get_feature_names()))
+    
+    print(f"   Processed: {len(df)}/{len(df)} URLs ✓")
+    if failed_count > 0:
+        print(f"   ⚠️  Failed to extract features from {failed_count} URLs")
+    
+    # Create feature DataFrame
+    feature_names = extractor.get_feature_names()
+    X = pd.DataFrame(features_list, columns=feature_names)
+    y = df['label']
+    
+    print(f"\n✅ Feature extraction complete!")
+    print(f"   • Total features: {X.shape[1]}")
+    
+    # Display sample features
+    print(f"\n📋 Top 10 Features:")
+    for i, fname in enumerate(feature_names[:10], 1):
+        print(f"   {i}. {fname}")
+    print(f"   ... and {len(feature_names)-10} more features")
+    
+    # Split data
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.25, random_state=42, stratify=y
+    )
+    
+    print(f"\n📊 Data Split:")
+    print(f"   • Training set: {len(X_train)} samples")
+    print(f"   • Test set: {len(X_test)} samples")
+    
+    # Scale features
+    print(f"\n🔄 Scaling features...")
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+    
+    # Train Random Forest
+    print(f"\n🌲 Training Random Forest Classifier...")
+    rf_model = RandomForestClassifier(
+        n_estimators=200,
+        max_depth=20,
+        min_samples_split=5,
+        min_samples_leaf=2,
+        random_state=42,
+        n_jobs=-1,
+        class_weight='balanced'  # Handle imbalanced data
+    )
+    
+    rf_model.fit(X_train_scaled, y_train)
+    print("✅ Random Forest training complete!")
+    
+    # Evaluate on test set
+    print(f"\n🎯 Evaluating model...")
+    y_pred = rf_model.predict(X_test_scaled)
+    accuracy = accuracy_score(y_test, y_pred)
+    
+    print(f"\n" + "="*60)
+    print(f"📊 MODEL PERFORMANCE")
+    print("="*60)
+    print(f"\n🎯 Accuracy: {accuracy*100:.2f}%")
+    
+    print(f"\n📈 Classification Report:")
+    print("-"*60)
+    report = classification_report(y_test, y_pred, 
+                                   target_names=['Legitimate', 'Phishing'],
+                                   digits=3)
+    print(report)
+    
+    # Confusion Matrix
+    cm = confusion_matrix(y_test, y_pred)
+    print(f"📊 Confusion Matrix:")
+    print(f"   True Negatives (Legitimate correctly classified): {cm[0][0]}")
+    print(f"   False Positives (Legitimate marked as Phishing): {cm[0][1]}")
+    print(f"   False Negatives (Phishing marked as Legitimate): {cm[1][0]}")
+    print(f"   True Positives (Phishing correctly classified): {cm[1][1]}")
+    
+    # Cross-validation
+    print(f"\n🔄 Performing 5-Fold Cross Validation...")
+    cv_scores = cross_val_score(rf_model, X_train_scaled, y_train, cv=5, scoring='accuracy')
+    print(f"✅ Cross-validation scores: {cv_scores}")
+    print(f"   Mean CV Accuracy: {cv_scores.mean()*100:.2f}% (+/- {cv_scores.std()*2*100:.2f}%)")
+    
+    # Feature Importance
+    feature_importance = pd.DataFrame({
+        'feature': feature_names,
+        'importance': rf_model.feature_importances_
+    }).sort_values('importance', ascending=False)
+    
+    print(f"\n🔝 Top 10 Most Important Features:")
+    print("-"*60)
+    for idx, row in feature_importance.head(10).iterrows():
+        print(f"   {row['feature']:<30} {row['importance']:.4f}")
+    
+    # Test with sample URLs
+    print(f"\n🧪 Testing with Sample URLs:")
+    print("-"*60)
+    
+    test_urls = [
+        ("https://www.google.com", "Legitimate"),
+        ("http://secure-paypal-verify.tk", "Phishing"),
+        ("https://www.github.com", "Legitimate"),
+        ("http://account-verify.amazon.com.tk", "Phishing")
+    ]
+    
+    for url, expected in test_urls:
+        features = extractor.extract_features(url)
+        feature_values = scaler.transform([list(features.values())])
+        prediction = rf_model.predict(feature_values)[0]
+        probability = rf_model.predict_proba(feature_values)[0]
+        
+        result = "Phishing" if prediction == 1 else "Legitimate"
+        confidence = max(probability) * 100
+        
+        status = "✅" if result == expected else "❌"
+        print(f"\n{status} URL: {url}")
+        print(f"   Expected: {expected} | Predicted: {result} | Confidence: {confidence:.2f}%")
+    
+    # Save model and scaler
+    print(f"\n💾 Saving model and scaler...")
+    os.makedirs('models', exist_ok=True)
+    joblib.dump(rf_model, 'models/phishing_model.pkl')
+    joblib.dump(scaler, 'models/scaler.pkl')
+    joblib.dump(feature_names, 'models/feature_names.pkl')
+    
+    print("✅ Model saved to: models/phishing_model.pkl")
+    print("✅ Scaler saved to: models/scaler.pkl")
+    print("✅ Feature names saved to: models/feature_names.pkl")
+    
+    print(f"\n" + "="*60)
+    print("🎉 Training Complete!")
+    print("="*60)
+    
+    return rf_model, scaler
+
+if __name__ == "__main__":
+>>>>>>> d5e49cf (Updated version)
     train_phishing_detector()

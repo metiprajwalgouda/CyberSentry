@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 from flask import Flask, render_template, request, jsonify
 import joblib
 from feature_extraction import FeatureExtractor
@@ -248,3 +249,142 @@ if __name__ == '__main__':
     print("="*60 + "\n")
     
     app.run(debug=True, port=5000, host='0.0.0.0')
+=======
+from flask import Flask, render_template, request, jsonify
+import joblib
+from feature_extraction import FeatureExtractor
+from link_analyzer import LinkAnalyzer, normalize_url
+import os
+import numpy as np
+
+APP_VERSION = "2.0.0"
+
+app = Flask(__name__)
+
+MODEL_PATH = 'models/phishing_model.pkl'
+SCALER_PATH = 'models/scaler.pkl'
+FEATURE_NAMES_PATH = 'models/feature_names.pkl'
+
+model = None
+scaler = None
+feature_names = None
+extractor = FeatureExtractor()
+analyzer = None
+
+
+def load_model():
+    """Load the trained model, scaler, and feature names"""
+    global model, scaler, feature_names
+
+    try:
+        if os.path.exists(MODEL_PATH):
+            model = joblib.load(MODEL_PATH)
+            print("Model loaded successfully.")
+        else:
+            print("Model not found. Live scan still works with heuristics.")
+            model = None
+
+        if os.path.exists(SCALER_PATH):
+            scaler = joblib.load(SCALER_PATH)
+            print("Scaler loaded successfully.")
+        else:
+            scaler = None
+
+        if os.path.exists(FEATURE_NAMES_PATH):
+            feature_names = joblib.load(FEATURE_NAMES_PATH)
+            print("Feature names loaded successfully.")
+        else:
+            feature_names = None
+
+        return True
+
+    except Exception as e:
+        print(f"Error loading model: {e}")
+        return False
+
+
+def ml_phishing_percent(url: str):
+    """Return model phishing probability 0-100, or None if unavailable."""
+    if model is None:
+        return None
+    try:
+        features = extractor.extract_features(url)
+        values = np.array([list(features.values())])
+        if scaler is not None:
+            values = scaler.transform(values)
+        probability = model.predict_proba(values)[0]
+        return round(float(probability[1]) * 100, 2)
+    except Exception:
+        return None
+
+
+load_model()
+analyzer = LinkAnalyzer(predict_fn=ml_phishing_percent)
+
+
+@app.route('/')
+def home():
+    return render_template('index.html', app_version=APP_VERSION)
+
+
+@app.route('/predict', methods=['POST'])
+def predict():
+    """Full live analysis: URL heuristics, redirects, and on-page links."""
+    try:
+        data = request.get_json(silent=True) or {}
+        url = (data.get('url') or '').strip()
+        if not url:
+            return jsonify({'error': 'No URL provided'}), 400
+
+        try:
+            normalize_url(url)
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+
+        result = analyzer.analyze(url)
+        result['app_version'] = APP_VERSION
+        result['model_used'] = model is not None
+        return jsonify(result)
+
+    except Exception as e:
+        print(f"Error in analysis: {e}")
+        return jsonify({'error': f'Analysis failed: {str(e)}'}), 500
+
+
+@app.route('/health')
+def health():
+    return jsonify({
+        'status': 'running',
+        'version': APP_VERSION,
+        'model_loaded': model is not None,
+        'scaler_loaded': scaler is not None,
+        'feature_count': len(feature_names) if feature_names else 0
+    })
+
+
+@app.route('/stats')
+def stats():
+    return jsonify({
+        'version': APP_VERSION,
+        'model_type': type(model).__name__ if model is not None else None,
+        'feature_count': len(feature_names) if feature_names else 0,
+        'features': feature_names if feature_names else [],
+        'capabilities': [
+            'live_redirect_trace',
+            'on_page_link_scan',
+            'nested_redirect_check',
+            'do_not_open_verdict'
+        ]
+    })
+
+
+if __name__ == '__main__':
+    print("\n" + "=" * 60)
+    print(f"CyberSentry {APP_VERSION}")
+    print("=" * 60)
+    print("Server: http://127.0.0.1:5000")
+    print("This tool inspects links. It does not open them in a browser.")
+    print("=" * 60 + "\n")
+
+    app.run(debug=True, port=5000, host='0.0.0.0')
+>>>>>>> d5e49cf (Updated version)

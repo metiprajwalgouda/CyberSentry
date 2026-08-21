@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberSentry 2.0 - Live Link Analyzer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <p class="version-badge">v{{ app_version }}</p>
+            <h1>CyberSentry</h1>
+            <p>Live phishing check for real links — redirects, page links, and a do-not-open verdict</p>
+        </header>
+
+        <main>
+            <p class="safety-note">Paste a link here. CyberSentry inspects it and never launches the site in your browser.</p>
+            <div class="input-section">
+                <input type="text" id="urlInput" placeholder="Paste a full URL (https://…)" autocomplete="off">
+                <button id="checkBtn" type="button" onclick="checkURL()">
+                    <span id="btnText">Analyze</span>
+                    <span id="btnLoader" class="loader" style="display: none;"></span>
+                </button>
+            </div>
+
+            <div id="result" class="result" style="display: none;"></div>
+
+            <div class="panel" id="redirectsSection" style="display: none;">
+                <h3>Redirect chain</h3>
+                <div id="redirectsList"></div>
+            </div>
+
+            <div class="panel" id="linksSection" style="display: none;">
+                <h3>Links found on the page</h3>
+                <p class="panel-hint" id="linksHint"></p>
+                <div id="linksList"></div>
+            </div>
+
+            <div class="panel features-section" id="featuresSection" style="display: none;">
+                <h3>URL signals</h3>
+                <div id="featuresList"></div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Stay safe online — if the verdict is do not open, close the message and do not click the original link.</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+
+</html>
